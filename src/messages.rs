@@ -3,7 +3,10 @@
 //! Thinking blocks come back signed, and are kept raw in `opaque` and
 //! replayed unchanged; text and tool calls are rebuilt from their items, a
 //! call's input as the model wrote it. Items of one role in a row go into
-//! one message, as the API would join them anyway.
+//! one message, as the API would join them anyway. A request is refused
+//! before it is sent if a tool call isn't answered at the start of the
+//! next message, or a result there answers no call in the one before, as
+//! the API would refuse it.
 //!
 //! Anthropic caches a prefix only up to a block marked for it, at most
 //! four marks a request, each looking back at most 20 blocks for an entry.
@@ -15,6 +18,7 @@
 //!
 //! [`Breakpoint`]: crate::Breakpoint
 
+mod layout;
 mod marks;
 
 pub use marks::MAX_MARKS;
@@ -27,6 +31,7 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use tracing::warn;
 
+use layout::{Role, Shape};
 use marks::{End, Mark, Refused};
 
 use crate::{
@@ -216,40 +221,90 @@ fn body<'a>(request: &'a Request<'a>, losses: &mut Vec<Loss>) -> Result<Body<'a>
     };
     let no_video = request.options.placeholders.no_video.as_str();
     let mut system = Vec::new();
-    let mut messages: Vec<Message<'a>> = Vec::new();
-    let mut ends: Vec<Option<End>> = Vec::new();
+    let mut shapes = Vec::with_capacity(request.items.len());
+    let mut made: Vec<Vec<Block<'a>>> = Vec::with_capacity(request.items.len());
     for (index, item) in request.items.iter().enumerate() {
         // Thinking from another model means nothing to this one.
         let raw = item.opaque_from(&source);
-        let (role, blocks) = match &item.kind {
+        let (role, tool, blocks): (_, _, Vec<Block<'a>>) = match &item.kind {
             ItemKind::System { text } => {
                 let block = text_block(text.into());
+                let shape = Shape {
+                    role: Role::System,
+                    blocks: usize::from(block.is_some()),
+                    tool: layout::Tool::No,
+                    id: Vec::new(),
+                };
                 system.extend(block);
-                ends.push((!system.is_empty()).then(|| End::System(system.len() - 1)));
+                shapes.push(shape);
+                made.push(Vec::new());
                 continue;
             }
-            ItemKind::User { parts } => ("user", blocks(parts, no_video)),
+            ItemKind::User { parts } => (Role::User, None, blocks(parts, no_video)),
             ItemKind::Assistant { text } => (
-                "assistant",
+                Role::Assistant,
+                None,
                 text_block(text.into())
                     .map(Block::Typed)
                     .into_iter()
                     .collect(),
             ),
-            ItemKind::Reasoning { .. } => ("assistant", raw.map(Block::Raw).into_iter().collect()),
+            ItemKind::Reasoning { .. } => (
+                Role::Assistant,
+                None,
+                raw.map(Block::Raw).into_iter().collect(),
+            ),
             ItemKind::ToolCall(call) => {
                 if is_object(&call.arguments).is_none() {
                     losses.push(Loss::Arguments { item: index });
                 }
-                ("assistant", vec![tool_use(call)])
+                (
+                    Role::Assistant,
+                    Some((layout::Tool::Call, call.id.as_str())),
+                    vec![tool_use(call)],
+                )
             }
-            ItemKind::ToolResult { call, parts, error } => {
-                ("user", vec![tool_result(call, parts, *error, no_video)])
-            }
+            ItemKind::ToolResult { call, parts, error } => (
+                Role::User,
+                Some((layout::Tool::Answer, call.as_str())),
+                vec![tool_result(call, parts, *error, no_video)],
+            ),
         };
-        let end = push(&mut messages, role, blocks).or_else(|| ends.last().copied().flatten());
-        ends.push(end);
+        let (tool, id) = tool.unwrap_or((layout::Tool::No, ""));
+        shapes.push(Shape {
+            role,
+            blocks: blocks.len(),
+            tool,
+            id: id.as_bytes().to_vec(),
+        });
+        made.push(blocks);
     }
+    let layout = layout::layout(&shapes);
+    layout::check(&shapes, &layout.messages).map_err(|refused| {
+        Error::Unsupported(match refused {
+            layout::Refused::Unanswered(item) => {
+                format!("item {item}, a tool call, has no result at the start of the next message")
+            }
+            layout::Refused::Unasked(item) => {
+                format!("item {item}, a tool result, answers no call in the message before")
+            }
+            layout::Refused::Late(item) => {
+                format!("item {item}, a tool result, comes after what isn't one in its message")
+            }
+        })
+    })?;
+    let mut messages = Vec::with_capacity(layout.messages.len());
+    for message in &layout.messages {
+        let mut content = Vec::with_capacity(message.blocks);
+        for &item in &message.items {
+            content.append(&mut made[item]);
+        }
+        messages.push(Message {
+            role: if message.user { "user" } else { "assistant" },
+            content,
+        });
+    }
+    let ends = layout.ends;
     mark(request, &ends, &mut system, &mut messages, losses)?;
 
     let tools: Vec<Tool<'_>> = request
@@ -336,27 +391,6 @@ fn mark<'a>(
         block.mark(Cache::new(if hour { Ttl::Hour } else { Ttl::Short }));
     }
     Ok(())
-}
-
-/// Adds `blocks` to the last message if it is `role`'s, or else as a new
-/// message; returns where the last of them is.
-fn push<'a>(
-    messages: &mut Vec<Message<'a>>,
-    role: &'static str,
-    blocks: Vec<Block<'a>>,
-) -> Option<End> {
-    if blocks.is_empty() {
-        return None;
-    }
-    match messages.last_mut() {
-        Some(last) if last.role == role => last.content.extend(blocks),
-        _ => messages.push(Message {
-            role,
-            content: blocks,
-        }),
-    }
-    let last = messages.len() - 1;
-    Some(End::Message(last, messages[last].content.len() - 1))
 }
 
 impl Typed<'_> {

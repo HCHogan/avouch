@@ -200,6 +200,46 @@ fn marks_it_would_refuse() {
 }
 
 #[test]
+fn tool_results_it_would_refuse() {
+    let refused = |items: &[Item]| {
+        matches!(
+            Messages.body(&Request::new(MODEL, items)),
+            Err(Error::Unsupported(_))
+        )
+    };
+    let asked = || Item::user("go");
+    let calls = |id| Item::new(call(id, "{}"));
+    // Answered at once, in any order, before what else the user says.
+    assert!(!refused(&[
+        asked(),
+        calls("a"),
+        calls("b"),
+        result("b", false),
+        result("a", false),
+        Item::user("and"),
+    ]));
+    // A call left unanswered, or answered after something else.
+    assert!(refused(&[asked(), calls("a")]));
+    assert!(refused(&[
+        asked(),
+        calls("a"),
+        Item::user("wait"),
+        result("a", false)
+    ]));
+    // A result for no call, or for one before the message before.
+    assert!(refused(&[asked(), result("a", false)]));
+    assert!(refused(&[
+        asked(),
+        calls("a"),
+        result("a", false),
+        Item::new(ItemKind::Assistant {
+            text: "then".into(),
+        }),
+        result("a", false),
+    ]));
+}
+
+#[test]
 fn pictures() {
     let png = |data: &[u8]| Media {
         mime: "image/png".into(),

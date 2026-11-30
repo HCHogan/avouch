@@ -62,8 +62,13 @@ fn what_each_protocol_leaves_out() {
             parts: vec![Part::text("shot"), Part::Video { media: clip }],
             error: false,
         }),
-        // 3: a call cut off midway, of no model's.
+        // 3: a call cut off midway, of no model's, and its result.
         Item::new(call("c2", r#"{"co"#)),
+        Item::new(ItemKind::ToolResult {
+            call: "c2".into(),
+            parts: vec![Part::text("cut off")],
+            error: true,
+        }),
         Item::user("go on"),
     ];
     let breakpoints = [
@@ -72,7 +77,7 @@ fn what_each_protocol_leaves_out() {
             ttl: Ttl::Short,
         },
         Breakpoint {
-            after: 4,
+            after: 5,
             ttl: Ttl::Short,
         },
     ];

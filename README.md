@@ -41,7 +41,8 @@ let output = call.finish()?; // the items to append to the conversation, and the
 - **What streams is what is kept.** The text deltas put together are the
   final item's text.
 - **A request the provider would refuse isn't sent.** For example, five
-  cache marks to Messages, or a one-hour mark after a five-minute one.
+  cache marks to Messages, a one-hour mark after a five-minute one, or a
+  tool call whose result isn't at the start of the next message.
 - **What a request loses, it says.** Whatever else a protocol can't
   carry, it lowers as best it can and reports in `Lowered::losses` (and
   `Call::losses`): another model's reasoning left out, a video replaced by
