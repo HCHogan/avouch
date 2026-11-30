@@ -21,6 +21,735 @@ set_option maxRecDepth 2048
 
 namespace avouch
 
+/-- [avouch::chat::think::{impl core::clone::Clone for avouch::chat::think::State}::clone]:
+    Source: 'src/chat/think.rs', lines 21:9-21:14
+    Visibility: public -/
+def chat.think.State.Insts.CoreCloneClone.clone
+  (self : chat.think.State) : Result chat.think.State := do
+  ok self
+
+/-- Trait implementation: [avouch::chat::think::{impl core::clone::Clone for avouch::chat::think::State}]
+    Source: 'src/chat/think.rs', lines 21:9-21:14 -/
+@[reducible]
+def chat.think.State.Insts.CoreCloneClone : core.clone.Clone chat.think.State
+  := {
+  clone := chat.think.State.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [avouch::chat::think::{impl core::marker::Copy for avouch::chat::think::State}]
+    Source: 'src/chat/think.rs', lines 21:16-21:20 -/
+@[reducible]
+def chat.think.State.Insts.CoreMarkerCopy : core.marker.Copy chat.think.State
+  := {
+  cloneInst := chat.think.State.Insts.CoreCloneClone
+}
+
+/-- [avouch::chat::think::{impl core::clone::Clone for avouch::chat::think::Verdict}::clone]:
+    Source: 'src/chat/think.rs', lines 36:9-36:14
+    Visibility: public -/
+def chat.think.Verdict.Insts.CoreCloneClone.clone
+  (self : chat.think.Verdict) : Result chat.think.Verdict := do
+  ok self
+
+/-- Trait implementation: [avouch::chat::think::{impl core::clone::Clone for avouch::chat::think::Verdict}]
+    Source: 'src/chat/think.rs', lines 36:9-36:14 -/
+@[reducible]
+def chat.think.Verdict.Insts.CoreCloneClone : core.clone.Clone
+  chat.think.Verdict := {
+  clone := chat.think.Verdict.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [avouch::chat::think::{impl core::marker::Copy for avouch::chat::think::Verdict}]
+    Source: 'src/chat/think.rs', lines 36:16-36:20 -/
+@[reducible]
+def chat.think.Verdict.Insts.CoreMarkerCopy : core.marker.Copy
+  chat.think.Verdict := {
+  cloneInst := chat.think.Verdict.Insts.CoreCloneClone
+}
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::new]:
+    Source: 'src/chat/think.rs', lines 59:4-66:5 -/
+def chat.think.Think.new : Result chat.think.Think := do
+  ok
+    {
+      state := chat.think.State.Undecided,
+      buf := (alloc.vec.Vec.new Std.U8),
+      inline := false,
+      said := false
+    }
+
+/-- [avouch::chat::think::starts_at]: loop body 0:
+    Source: 'src/chat/think.rs', lines 252:4-255:5 -/
+@[rust_loop_body]
+def chat.think.starts_at_loop.body
+  (s : Slice Std.U8) («at» : Std.Usize) (pat : Slice Std.U8) (i : Std.Usize)
+  (same : Bool) :
+  Result (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if same
+  then
+    let i1 := Slice.len pat
+    if i < i1
+    then
+      let i2 ← «at» + i
+      let i3 ← Slice.index_usize s i2
+      let i4 ← Slice.index_usize pat i
+      let i5 ← i + 1#usize
+      ok (cont (i5, i3 = i4))
+    else ok (done same)
+  else ok (done same)
+
+/-- [avouch::chat::think::starts_at]: loop 0:
+    Source: 'src/chat/think.rs', lines 252:4-255:5 -/
+@[rust_loop]
+def chat.think.starts_at_loop
+  (s : Slice Std.U8) («at» : Std.Usize) (pat : Slice Std.U8) (i : Std.Usize)
+  (same : Bool) :
+  Result Bool
+  := do
+  loop
+    (fun (i1, same1) => chat.think.starts_at_loop.body s «at» pat i1 same1)
+    (i, same)
+
+/-- [avouch::chat::think::starts_at]:
+    Source: 'src/chat/think.rs', lines 246:0-257:1 -/
+def chat.think.starts_at
+  (s : Slice Std.U8) («at» : Std.Usize) (pat : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len s
+  let i1 ← i - «at»
+  let i2 := Slice.len pat
+  if i1 < i2
+  then ok false
+  else chat.think.starts_at_loop s «at» pat 0#usize true
+
+/-- [avouch::chat::think::skip_lead]: loop body 0:
+    Source: 'src/chat/think.rs', lines 295:4-297:5 -/
+@[rust_loop_body]
+def chat.think.skip_lead_loop.body
+  (s : Slice Std.U8) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let i2 ← Slice.index_usize s i
+    if i2 = 42#u8
+    then let i3 ← i + 1#usize
+         ok (cont i3)
+    else
+      if i2 = 35#u8
+      then let i3 ← i + 1#usize
+           ok (cont i3)
+      else
+        if i2 = 32#u8
+        then let i3 ← i + 1#usize
+             ok (cont i3)
+        else ok (done i)
+  else ok (done i)
+
+/-- [avouch::chat::think::skip_lead]: loop 0:
+    Source: 'src/chat/think.rs', lines 295:4-297:5 -/
+@[rust_loop]
+def chat.think.skip_lead_loop
+  (s : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => chat.think.skip_lead_loop.body s i1)
+    i
+
+/-- [avouch::chat::think::skip_lead]:
+    Source: 'src/chat/think.rs', lines 293:0-299:1 -/
+@[reducible]
+def chat.think.skip_lead
+  (s : Slice Std.U8) («from» : Std.Usize) : Result Std.Usize := do
+  chat.think.skip_lead_loop s «from»
+
+/-- [avouch::chat::think::is_space]:
+    Source: 'src/chat/think.rs', lines 302:0-304:1 -/
+def chat.think.is_space (b : Std.U8) : Result Bool := do
+  if b = 32#u8
+  then ok true
+  else
+    if b = 9#u8
+    then ok true
+    else
+      if b = 10#u8
+      then ok true
+      else if b = 13#u8
+           then ok true
+           else ok (b = 12#u8)
+
+/-- [avouch::chat::think::skip_space]: loop body 0:
+    Source: 'src/chat/think.rs', lines 286:4-288:5 -/
+@[rust_loop_body]
+def chat.think.skip_space_loop.body
+  (s : Slice Std.U8) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let i2 ← Slice.index_usize s i
+    let b ← chat.think.is_space i2
+    if b
+    then let i3 ← i + 1#usize
+         ok (cont i3)
+    else ok (done i)
+  else ok (done i)
+
+/-- [avouch::chat::think::skip_space]: loop 0:
+    Source: 'src/chat/think.rs', lines 286:4-288:5 -/
+@[rust_loop]
+def chat.think.skip_space_loop
+  (s : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => chat.think.skip_space_loop.body s i1)
+    i
+
+/-- [avouch::chat::think::skip_space]:
+    Source: 'src/chat/think.rs', lines 284:0-290:1 -/
+@[reducible]
+def chat.think.skip_space
+  (s : Slice Std.U8) («from» : Std.Usize) : Result Std.Usize := do
+  chat.think.skip_space_loop s «from»
+
+/-- [avouch::chat::think::line_end]: loop body 0:
+    Source: 'src/chat/think.rs', lines 277:4-279:5 -/
+@[rust_loop_body]
+def chat.think.line_end_loop.body
+  (s : Slice Std.U8) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 := Slice.len s
+  if i < i1
+  then
+    let i2 ← Slice.index_usize s i
+    if i2 != 10#u8
+    then let i3 ← i + 1#usize
+         ok (cont i3)
+    else ok (done i)
+  else ok (done i)
+
+/-- [avouch::chat::think::line_end]: loop 0:
+    Source: 'src/chat/think.rs', lines 277:4-279:5 -/
+@[rust_loop]
+def chat.think.line_end_loop
+  (s : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => chat.think.line_end_loop.body s i1)
+    i
+
+/-- [avouch::chat::think::line_end]:
+    Source: 'src/chat/think.rs', lines 275:0-281:1 -/
+@[reducible]
+def chat.think.line_end
+  (s : Slice Std.U8) («from» : Std.Usize) : Result Std.Usize := do
+  chat.think.line_end_loop s «from»
+
+/-- [avouch::chat::think::is_prefix]: loop body 0:
+    Source: 'src/chat/think.rs', lines 267:4-270:5 -/
+@[rust_loop_body]
+def chat.think.is_prefix_loop.body
+  (s : Slice Std.U8) («from» : Std.Usize) (pat : Slice Std.U8)
+  (n : Std.Usize) (i : Std.Usize) (same : Bool) :
+  Result (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if same
+  then
+    if i < n
+    then
+      let i1 ← «from» + i
+      let i2 ← Slice.index_usize s i1
+      let i3 ← Slice.index_usize pat i
+      let i4 ← i + 1#usize
+      ok (cont (i4, i2 = i3))
+    else ok (done same)
+  else ok (done same)
+
+/-- [avouch::chat::think::is_prefix]: loop 0:
+    Source: 'src/chat/think.rs', lines 267:4-270:5 -/
+@[rust_loop]
+def chat.think.is_prefix_loop
+  (s : Slice Std.U8) («from» : Std.Usize) (pat : Slice Std.U8)
+  (n : Std.Usize) (i : Std.Usize) (same : Bool) :
+  Result Bool
+  := do
+  loop
+    (fun (i1, same1) => chat.think.is_prefix_loop.body s «from» pat n i1
+      same1)
+    (i, same)
+
+/-- [avouch::chat::think::is_prefix]:
+    Source: 'src/chat/think.rs', lines 260:0-272:1 -/
+def chat.think.is_prefix
+  (s : Slice Std.U8) («from» : Std.Usize) (pat : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len s
+  let n ← i - «from»
+  let i1 := Slice.len pat
+  if n > i1
+  then ok false
+  else chat.think.is_prefix_loop s «from» pat n 0#usize true
+
+/-- [avouch::chat::think::line_done]:
+    Source: 'src/chat/think.rs', lines 220:0-222:1 -/
+def chat.think.line_done
+  (ended : Bool) («end» : Std.Usize) (len : Std.Usize) : Result Bool := do
+  if ended
+  then ok true
+  else ok («end» < len)
+
+/-- [avouch::chat::think::lower]:
+    Source: 'src/chat/think.rs', lines 241:0-243:1 -/
+def chat.think.lower (b : Std.U8) : Result Std.U8 := do
+  if 65#u8 <= b
+  then if b <= 90#u8
+       then b + 32#u8
+       else ok b
+  else ok b
+
+/-- [avouch::chat::think::same_lower]: loop body 0:
+    Source: 'src/chat/think.rs', lines 234:4-237:5 -/
+@[rust_loop_body]
+def chat.think.same_lower_loop.body
+  (s : Slice Std.U8) («from» : Std.Usize) («name» : Slice Std.U8)
+  (n : Std.Usize) (i : Std.Usize) (same : Bool) :
+  Result (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if same
+  then
+    if i < n
+    then
+      let i1 ← «from» + i
+      let i2 ← Slice.index_usize s i1
+      let i3 ← chat.think.lower i2
+      let i4 ← Slice.index_usize «name» i
+      let i5 ← i + 1#usize
+      ok (cont (i5, i3 = i4))
+    else ok (done same)
+  else ok (done same)
+
+/-- [avouch::chat::think::same_lower]: loop 0:
+    Source: 'src/chat/think.rs', lines 234:4-237:5 -/
+@[rust_loop]
+def chat.think.same_lower_loop
+  (s : Slice Std.U8) («from» : Std.Usize) («name» : Slice Std.U8)
+  (n : Std.Usize) (i : Std.Usize) (same : Bool) :
+  Result Bool
+  := do
+  loop
+    (fun (i1, same1) => chat.think.same_lower_loop.body s «from» «name» n
+      i1 same1)
+    (i, same)
+
+/-- [avouch::chat::think::same_lower]:
+    Source: 'src/chat/think.rs', lines 231:0-239:1 -/
+@[reducible]
+def chat.think.same_lower
+  (s : Slice Std.U8) («from» : Std.Usize) («name» : Slice Std.U8)
+  (n : Std.Usize) :
+  Result Bool
+  := do
+  chat.think.same_lower_loop s «from» «name» n 0#usize true
+
+/-- [avouch::chat::think::is_heading_start]:
+    Source: 'src/chat/think.rs', lines 225:0-227:1 -/
+def chat.think.is_heading_start
+  (s : Slice Std.U8) («from» : Std.Usize) («to» : Std.Usize)
+  («name» : Slice Std.U8) :
+  Result Bool
+  := do
+  let i ← «to» - «from»
+  let i1 := Slice.len «name»
+  if i <= i1
+  then chat.think.same_lower s «from» «name» i
+  else ok false
+
+/-- [avouch::chat::think::heading_start]:
+    Source: 'src/chat/think.rs', lines 185:0-194:1 -/
+def chat.think.heading_start
+  (s : Slice Std.U8) («from» : Std.Usize) («to» : Std.Usize) :
+  Result Bool
+  := do
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 16#usize [
+        116#u8, 104#u8, 105#u8, 110#u8, 107#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+        112#u8, 114#u8, 111#u8, 99#u8, 101#u8, 115#u8, 115#u8
+        ]))
+  let b ← chat.think.is_heading_start s «from» «to» s1
+  if b
+  then ok true
+  else
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 15#usize [
+          116#u8, 104#u8, 111#u8, 117#u8, 103#u8, 104#u8, 116#u8, 32#u8,
+          112#u8, 114#u8, 111#u8, 99#u8, 101#u8, 115#u8, 115#u8
+          ]))
+    let b1 ← chat.think.is_heading_start s «from» «to» s2
+    if b1
+    then ok true
+    else
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 12#usize [
+            230#u8, 128#u8, 157#u8, 232#u8, 128#u8, 131#u8, 232#u8, 191#u8,
+            135#u8, 231#u8, 168#u8, 139#u8
+            ]))
+      chat.think.is_heading_start s «from» «to» s3
+
+/-- [avouch::chat::think::is_trail]:
+    Source: 'src/chat/think.rs', lines 213:0-215:1 -/
+def chat.think.is_trail (b : Std.U8) : Result Bool := do
+  if b = 42#u8
+  then ok true
+  else
+    if b = 58#u8
+    then ok true
+    else
+      if b = 32#u8
+      then ok true
+      else
+        if b = 13#u8
+        then ok true
+        else
+          if b = 239#u8
+          then ok true
+          else if b = 188#u8
+               then ok true
+               else ok (b = 154#u8)
+
+/-- [avouch::chat::think::is_heading]: loop body 0:
+    Source: 'src/chat/think.rs', lines 204:4-207:5 -/
+@[rust_loop_body]
+def chat.think.is_heading_loop.body
+  (s : Slice Std.U8) («to» : Std.Usize) (i : Std.Usize) (trail : Bool) :
+  Result (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if trail
+  then
+    if i < «to»
+    then
+      let i1 ← Slice.index_usize s i
+      let trail1 ← chat.think.is_trail i1
+      let i2 ← i + 1#usize
+      ok (cont (i2, trail1))
+    else ok (done trail)
+  else ok (done trail)
+
+/-- [avouch::chat::think::is_heading]: loop 0:
+    Source: 'src/chat/think.rs', lines 204:4-207:5 -/
+@[rust_loop]
+def chat.think.is_heading_loop
+  (s : Slice Std.U8) («to» : Std.Usize) (i : Std.Usize) (trail : Bool) :
+  Result Bool
+  := do
+  loop
+    (fun (i1, trail1) => chat.think.is_heading_loop.body s «to» i1 trail1)
+    (i, trail)
+
+/-- [avouch::chat::think::is_heading]:
+    Source: 'src/chat/think.rs', lines 198:0-209:1 -/
+def chat.think.is_heading
+  (s : Slice Std.U8) («from» : Std.Usize) («to» : Std.Usize)
+  («name» : Slice Std.U8) :
+  Result Bool
+  := do
+  let i ← «to» - «from»
+  let i1 := Slice.len «name»
+  if i < i1
+  then ok false
+  else
+    let i2 := Slice.len «name»
+    let b ← chat.think.same_lower s «from» «name» i2
+    if b
+    then
+      let i3 := Slice.len «name»
+      let i4 ← «from» + i3
+      chat.think.is_heading_loop s «to» i4 true
+    else ok false
+
+/-- [avouch::chat::think::heading]:
+    Source: 'src/chat/think.rs', lines 173:0-182:1 -/
+def chat.think.heading
+  (s : Slice Std.U8) («from» : Std.Usize) («to» : Std.Usize) :
+  Result Bool
+  := do
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 16#usize [
+        116#u8, 104#u8, 105#u8, 110#u8, 107#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+        112#u8, 114#u8, 111#u8, 99#u8, 101#u8, 115#u8, 115#u8
+        ]))
+  let b ← chat.think.is_heading s «from» «to» s1
+  if b
+  then ok true
+  else
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 15#usize [
+          116#u8, 104#u8, 111#u8, 117#u8, 103#u8, 104#u8, 116#u8, 32#u8,
+          112#u8, 114#u8, 111#u8, 99#u8, 101#u8, 115#u8, 115#u8
+          ]))
+    let b1 ← chat.think.is_heading s «from» «to» s2
+    if b1
+    then ok true
+    else
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 12#usize [
+            230#u8, 128#u8, 157#u8, 232#u8, 128#u8, 131#u8, 232#u8, 191#u8,
+            135#u8, 231#u8, 168#u8, 139#u8
+            ]))
+      chat.think.is_heading s «from» «to» s3
+
+/-- [avouch::chat::think::decide]:
+    Source: 'src/chat/think.rs', lines 148:0-170:1 -/
+def chat.think.decide
+  (held : Slice Std.U8) (ended : Bool) : Result chat.think.Verdict := do
+  let start ← chat.think.skip_space held 0#usize
+  let s ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        60#u8, 116#u8, 104#u8, 105#u8, 110#u8, 107#u8, 62#u8
+        ]))
+  let b ← chat.think.starts_at held start s
+  if b
+  then ok chat.think.Verdict.Think
+  else
+    if ended
+    then
+      let lead ← chat.think.skip_lead held start
+      let «end» ← chat.think.line_end held lead
+      let i := Slice.len held
+      let line_done ← chat.think.line_done ended «end» i
+      let b1 ← chat.think.heading held lead «end»
+      if b1
+      then
+        if line_done
+        then ok chat.think.Verdict.Aloud
+        else ok chat.think.Verdict.Wait
+      else
+        if line_done
+        then ok chat.think.Verdict.Answer
+        else
+          let b2 ← chat.think.heading_start held lead «end»
+          if b2
+          then ok chat.think.Verdict.Wait
+          else ok chat.think.Verdict.Answer
+    else
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 7#usize [
+            60#u8, 116#u8, 104#u8, 105#u8, 110#u8, 107#u8, 62#u8
+            ]))
+      let b1 ← chat.think.is_prefix held start s1
+      if b1
+      then ok chat.think.Verdict.Wait
+      else
+        let lead ← chat.think.skip_lead held start
+        let «end» ← chat.think.line_end held lead
+        let i := Slice.len held
+        let line_done ← chat.think.line_done ended «end» i
+        let b2 ← chat.think.heading held lead «end»
+        if b2
+        then
+          if line_done
+          then ok chat.think.Verdict.Aloud
+          else ok chat.think.Verdict.Wait
+        else
+          if line_done
+          then ok chat.think.Verdict.Answer
+          else
+            let b3 ← chat.think.heading_start held lead «end»
+            if b3
+            then ok chat.think.Verdict.Wait
+            else ok chat.think.Verdict.Answer
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::say]:
+    Source: 'src/chat/think.rs', lines 134:4-139:5 -/
+def chat.think.Think.say
+  (self : chat.think.Think) (b : Std.U8) (out : alloc.vec.Vec Std.U8) :
+  Result (chat.think.Think × (alloc.vec.Vec Std.U8))
+  := do
+  if self.said
+  then let out1 ← alloc.vec.Vec.push out b
+       ok (self, out1)
+  else
+    let b1 ← chat.think.is_space b
+    if b1
+    then ok (self, out)
+    else
+      let out1 ← alloc.vec.Vec.push out b
+      ok ({ self with said := true }, out1)
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::verdict]: loop body 0:
+    Source: 'src/chat/think.rs', lines 125:16-128:17 -/
+@[rust_loop_body]
+def chat.think.Think.verdict_loop.body
+  (held : alloc.vec.Vec Std.U8) (self : chat.think.Think)
+  (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (ControlFlow (chat.think.Think × (alloc.vec.Vec Std.U8) × Std.Usize)
+    (chat.think.Think × (alloc.vec.Vec Std.U8)))
+  := do
+  let i1 := alloc.vec.Vec.len held
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) held i
+    let (self1, out1) ← chat.think.Think.say self i2 out
+    let i3 ← i + 1#usize
+    ok (cont (self1, out1, i3))
+  else ok (done (self, out))
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::verdict]: loop 0:
+    Source: 'src/chat/think.rs', lines 125:16-128:17 -/
+@[rust_loop]
+def chat.think.Think.verdict_loop
+  (self : chat.think.Think) (out : alloc.vec.Vec Std.U8)
+  (held : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (chat.think.Think × (alloc.vec.Vec Std.U8))
+  := do
+  loop
+    (fun (self1, out1, i1) => chat.think.Think.verdict_loop.body held self1
+      out1 i1)
+    (self, out, i)
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::verdict]:
+    Source: 'src/chat/think.rs', lines 107:4-131:5 -/
+def chat.think.Think.verdict
+  (self : chat.think.Think) (verdict : chat.think.Verdict)
+  (out : alloc.vec.Vec Std.U8) :
+  Result (chat.think.Think × (alloc.vec.Vec Std.U8))
+  := do
+  match verdict with
+  | chat.think.Verdict.Wait => ok (self, out)
+  | chat.think.Verdict.Think =>
+    ok
+      ({
+         self
+           with
+           state := chat.think.State.Inside,
+           buf := (alloc.vec.Vec.new Std.U8),
+           inline := true
+       }, out)
+  | chat.think.Verdict.Aloud =>
+    ok
+      ({
+         self
+           with
+           state := chat.think.State.Aloud, buf := (alloc.vec.Vec.new Std.U8)
+       }, out)
+  | chat.think.Verdict.Answer =>
+    let s := alloc.vec.Vec.deref self.buf
+    let held ←
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+        Std.U8) s
+    chat.think.Think.verdict_loop
+      {
+        self
+          with
+          state := chat.think.State.Outside, buf := (alloc.vec.Vec.new Std.U8)
+      } out held 0#usize
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::byte]:
+    Source: 'src/chat/think.rs', lines 85:4-105:5 -/
+def chat.think.Think.byte
+  (self : chat.think.Think) (b : Std.U8) (out : alloc.vec.Vec Std.U8) :
+  Result (chat.think.Think × (alloc.vec.Vec Std.U8))
+  := do
+  match self.state with
+  | chat.think.State.Undecided =>
+    let v ← alloc.vec.Vec.push self.buf b
+    let s := alloc.vec.Vec.deref v
+    let verdict ← chat.think.decide s false
+    chat.think.Think.verdict { self with buf := v } verdict out
+  | chat.think.State.Inside =>
+    let v ← alloc.vec.Vec.push self.buf b
+    let n := alloc.vec.Vec.len v
+    if n >= 8#usize
+    then
+      let s := alloc.vec.Vec.deref v
+      let i ← n - 8#usize
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 8#usize [
+            60#u8, 47#u8, 116#u8, 104#u8, 105#u8, 110#u8, 107#u8, 62#u8
+            ]))
+      let b1 ← chat.think.starts_at s i s1
+      if b1
+      then
+        let s2 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice
+            Std.U8) v { «end» := i }
+        let text ←
+          alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+            Std.U8) s2
+        ok ({ self with state := chat.think.State.Outside, buf := text }, out)
+      else ok ({ self with buf := v }, out)
+    else ok ({ self with buf := v }, out)
+  | chat.think.State.Aloud => ok (self, out)
+  | chat.think.State.Outside => chat.think.Think.say self b out
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::push]: loop body 0:
+    Source: 'src/chat/think.rs', lines 71:8-74:9 -/
+@[rust_loop_body]
+def chat.think.Think.push_loop.body
+  (delta : Slice Std.U8) (self : chat.think.Think) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (ControlFlow (chat.think.Think × (alloc.vec.Vec Std.U8) × Std.Usize)
+    (chat.think.Think × (alloc.vec.Vec Std.U8)))
+  := do
+  let i1 := Slice.len delta
+  if i < i1
+  then
+    let i2 ← Slice.index_usize delta i
+    let (self1, out1) ← chat.think.Think.byte self i2 out
+    let i3 ← i + 1#usize
+    ok (cont (self1, out1, i3))
+  else ok (done (self, out))
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::push]: loop 0:
+    Source: 'src/chat/think.rs', lines 71:8-74:9 -/
+@[rust_loop]
+def chat.think.Think.push_loop
+  (self : chat.think.Think) (delta : Slice Std.U8) (out : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (chat.think.Think × (alloc.vec.Vec Std.U8))
+  := do
+  loop
+    (fun (self1, out1, i1) => chat.think.Think.push_loop.body delta self1 out1
+      i1)
+    (self, out, i)
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::push]:
+    Source: 'src/chat/think.rs', lines 69:4-75:5 -/
+@[reducible]
+def chat.think.Think.push
+  (self : chat.think.Think) (delta : Slice Std.U8) (out : alloc.vec.Vec Std.U8)
+  :
+  Result (chat.think.Think × (alloc.vec.Vec Std.U8))
+  := do
+  chat.think.Think.push_loop self delta out 0#usize
+
+/-- [avouch::chat::think::{avouch::chat::think::Think}::finish]:
+    Source: 'src/chat/think.rs', lines 78:4-83:5 -/
+def chat.think.Think.finish
+  (self : chat.think.Think) (out : alloc.vec.Vec Std.U8) :
+  Result (chat.think.Think × (alloc.vec.Vec Std.U8))
+  := do
+  match self.state with
+  | chat.think.State.Undecided =>
+    let s := alloc.vec.Vec.deref self.buf
+    let verdict ← chat.think.decide s true
+    chat.think.Think.verdict self verdict out
+  | chat.think.State.Inside => ok (self, out)
+  | chat.think.State.Aloud => ok (self, out)
+  | chat.think.State.Outside => ok (self, out)
+
 /-- [avouch::messages::marks::MAX_MARKS]
     Source: 'src/messages/marks.rs', lines 11:0-11:31
     Visibility: public -/

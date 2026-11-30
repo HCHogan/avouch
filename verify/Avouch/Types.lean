@@ -20,6 +20,32 @@ set_option maxRecDepth 2048
 
 namespace avouch
 
+/-- [avouch::chat::think::State]
+    Source: 'src/chat/think.rs', lines 22:0-33:1 -/
+@[discriminant isize]
+inductive chat.think.State where
+| Undecided : chat.think.State
+| Inside : chat.think.State
+| Aloud : chat.think.State
+| Outside : chat.think.State
+
+/-- [avouch::chat::think::Verdict]
+    Source: 'src/chat/think.rs', lines 37:0-46:1 -/
+@[discriminant isize]
+inductive chat.think.Verdict where
+| Wait : chat.think.Verdict
+| Think : chat.think.Verdict
+| Aloud : chat.think.Verdict
+| Answer : chat.think.Verdict
+
+/-- [avouch::chat::think::Think]
+    Source: 'src/chat/think.rs', lines 48:0-56:1 -/
+structure chat.think.Think where
+  state : chat.think.State
+  buf : alloc.vec.Vec Std.U8
+  inline : Bool
+  said : Bool
+
 /-- [avouch::messages::marks::End]
     Source: 'src/messages/marks.rs', lines 15:0-20:1 -/
 @[discriminant isize]

@@ -10,6 +10,13 @@ Proofs about avouch in Lean, on its own code as Aeneas translates it.
     `src/messages/marks.rs`. For any breakpoints it returns, and either
     the marks are those the breakpoints ask for and the API takes, or it
     refuses with a reason that holds.
+  - `Think.lean`: where a Chat answer's text is, `src/chat/think.rs`.
+    However the content is streamed, `Think` gives what the whole of it
+    says: past its leading whitespace, a `<think>` block's text up to the
+    first `</think>` and the answer after it, or nothing if the first line
+    is a heading of reasoning, or else all of it. `Think/Scan.lean` gives
+    what `decide` and the scans under it compute, and `Think/Machine.lean`
+    what each step of `Think` does, as functions of lists.
   - `Step.lean`: tactics the proofs share.
 
 The theorems are properties, not a second implementation to compare with,
