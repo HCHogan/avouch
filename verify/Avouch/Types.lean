@@ -46,12 +46,57 @@ structure chat.think.Think where
   inline : Bool
   said : Bool
 
+/-- [avouch::messages::layout::Role]
+    Source: 'src/messages/layout.rs', lines 20:0-24:1 -/
+@[discriminant isize]
+inductive messages.layout.Role where
+| System : messages.layout.Role
+| User : messages.layout.Role
+| Assistant : messages.layout.Role
+
+/-- [avouch::messages::layout::Tool]
+    Source: 'src/messages/layout.rs', lines 28:0-34:1 -/
+@[discriminant isize]
+inductive messages.layout.Tool where
+| No : messages.layout.Tool
+| Call : messages.layout.Tool
+| Answer : messages.layout.Tool
+
+/-- [avouch::messages::layout::Shape]
+    Source: 'src/messages/layout.rs', lines 37:0-44:1 -/
+structure messages.layout.Shape where
+  role : messages.layout.Role
+  blocks : Std.Usize
+  tool : messages.layout.Tool
+  id : alloc.vec.Vec Std.U8
+
+/-- [avouch::messages::layout::Message]
+    Source: 'src/messages/layout.rs', lines 46:0-53:1 -/
+structure messages.layout.Message where
+  user : Bool
+  items : alloc.vec.Vec Std.Usize
+  blocks : Std.Usize
+
 /-- [avouch::messages::marks::End]
     Source: 'src/messages/marks.rs', lines 15:0-20:1 -/
 @[discriminant isize]
 inductive messages.marks.End where
 | System : Std.Usize → messages.marks.End
 | Message : Std.Usize → Std.Usize → messages.marks.End
+
+/-- [avouch::messages::layout::Layout]
+    Source: 'src/messages/layout.rs', lines 55:0-62:1 -/
+structure messages.layout.Layout where
+  ends : alloc.vec.Vec (Option messages.marks.End)
+  messages : alloc.vec.Vec messages.layout.Message
+
+/-- [avouch::messages::layout::Refused]
+    Source: 'src/messages/layout.rs', lines 66:0-73:1 -/
+@[discriminant isize]
+inductive messages.layout.Refused where
+| Unanswered : Std.Usize → messages.layout.Refused
+| Unasked : Std.Usize → messages.layout.Refused
+| Late : Std.Usize → messages.layout.Refused
 
 /-- [avouch::messages::marks::Mark]
     Source: 'src/messages/marks.rs', lines 25:0-28:1 -/

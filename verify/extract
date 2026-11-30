@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Translates what of avouch is proven to Lean in Avouch/, with the Charon
 # and Aeneas of the Aeneas revision that lakefile.toml pins for the Lean
-# library: the Messages cache marks, src/messages/marks.rs, and Chat's
-# inline reasoning, src/chat/think.rs. Run it after changing either and
-# commit what it writes; it fails if Aeneas can't
-# translate all of it.
+# library: the Messages cache marks, src/messages/marks.rs, which message
+# each item goes into, src/messages/layout.rs, and Chat's inline
+# reasoning, src/chat/think.rs. Run it after changing any of them and
+# commit what it writes; it fails if Aeneas can't translate all of it.
 set -euo pipefail
 
 verify=$(cd "$(dirname "$0")" && pwd)
@@ -17,7 +17,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 (cd "$root" &&
   CARGO_TARGET_DIR="$root/target/charon" "$charon/bin/charon" cargo --preset=aeneas \
-    --start-from avouch::messages::marks --start-from avouch::chat::think --dest-file "$work/avouch.llbc" \
+    --start-from avouch::messages::marks --start-from avouch::messages::layout \
+    --start-from avouch::chat::think --dest-file "$work/avouch.llbc" \
     -- --no-default-features) >"$work/charon.log" 2>&1 ||
   { cat "$work/charon.log"; exit 1; }
 "$aeneas/bin/aeneas" -backend lean -split-files -dest "$work/lean" "$work/avouch.llbc" >"$work/aeneas.log" 2>&1 ||

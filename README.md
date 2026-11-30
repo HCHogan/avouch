@@ -84,14 +84,17 @@ and Qwen. Each is a two-step tool-calling exchange, recorded with
 
 ## Proven
 
-Two things are proven in Lean, on the Rust itself as
+Three things are proven in Lean, on the Rust itself as
 [Aeneas](https://github.com/AeneasVerif/aeneas) translates it. Where
 Messages puts its cache marks: for any breakpoints, the marks are those
 they ask for and the API takes, or the request is refused for a reason
-that holds. And where a Chat answer's text is, apart from reasoning
-written inline in `<think>` or as a heading: whatever deltas the content
-comes in, the text is what the whole content says it is. See
-[`verify/`](verify/).
+that holds. Which message Messages puts each item in: no message is
+empty, roles alternate, the tool results it sends are where the API takes
+them or the request is refused for a reason that holds, and a longer
+conversation keeps the request of a shorter one as its prefix. And where
+a Chat answer's text is, apart from reasoning written inline in `<think>`
+or as a heading: whatever deltas the content comes in, the text is what
+the whole content says it is. See [`verify/`](verify/).
 
 ## License
 

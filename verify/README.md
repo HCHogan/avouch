@@ -17,6 +17,16 @@ Proofs about avouch in Lean, on its own code as Aeneas translates it.
     is a heading of reasoning, or else all of it. `Think/Scan.lean` gives
     what `decide` and the scans under it compute, and `Think/Machine.lean`
     what each step of `Think` does, as functions of lists.
+  - `Layout.lean`: which message each item's blocks go into,
+    `src/messages/layout.rs`. The layout is that of a list model
+    (`Layout/Model.lean`), and it is well formed (`Layout/Shape.lean`):
+    no message is empty, no two in a row are of one role, and every item
+    with blocks is in a message of its role, once and in order. The check
+    passes it exactly when each tool call is answered at the start of the
+    next message and each result opens its message and answers a call in
+    the one before, and a refusal's reason holds (`Layout/Check.lean`).
+    More items only add to the layout: the messages but the last stay as
+    they were and the last only grows (`Layout/Prefix.lean`).
   - `Step.lean`: tactics the proofs share.
 
 The theorems are properties, not a second implementation to compare with,
