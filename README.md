@@ -81,6 +81,13 @@ a `&dyn Codec` chosen at run time still sees them.
 and Qwen. Each is a two-step tool-calling exchange, recorded with
 `examples/record.rs` and replayed by `tests/replay.rs`.
 
+## Proven
+
+Where Messages puts its cache marks is proven in Lean, on the Rust itself
+as [Aeneas](https://github.com/AeneasVerif/aeneas) translates it: for any
+breakpoints, the marks are those they ask for and the API takes, or the
+request is refused for a reason that holds. See [`verify/`](verify/).
+
 ## License
 
 MIT
