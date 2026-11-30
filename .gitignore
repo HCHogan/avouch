@@ -1,0 +1,6 @@
+/target/
+/verify/.lake/
+.direnv/
+result
+result-*
+.env
