@@ -9,6 +9,8 @@ repository = "https://github.com/HCHogan/avouch"
 readme = "README.md"
 keywords = ["llm", "anthropic", "openai", "streaming", "sse"]
 categories = ["api-bindings", "asynchronous"]
+# The repository's own tooling, not the crate's.
+exclude = [".github", ".gitignore", "rust-toolchain.toml"]
 
 [features]
 default = ["http"]
