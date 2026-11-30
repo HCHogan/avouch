@@ -34,10 +34,6 @@ const THINK: &str = "<think>";
 const UNTHINK: &str = "</think>";
 /// The fields of the message that providers stream reasoning in.
 const REASONING: [&str; 2] = ["reasoning_content", "reasoning"];
-/// Headings an answer that is reasoning written out opens with, in lower
-/// case: Gemini, with no thinking tokens, has written `Thinking Process:`
-/// and its numbered steps as its answer.
-const ALOUD: [&str; 3] = ["thinking process", "thought process", "思考过程"];
 
 /// The Chat Completions protocol.
 #[derive(Clone, Copy, Debug, Default)]
@@ -489,7 +485,7 @@ impl Serialize for WireCall<'_> {
 #[derive(Debug)]
 struct Parser {
     source: Source,
-    think: Think,
+    think: think::Think,
     text: String,
     /// The message's other fields, strings concatenated across deltas.
     fields: Map<String, Value>,
@@ -497,21 +493,6 @@ struct Parser {
     finish_reason: Option<String>,
     done: bool,
     usage: Usage,
-}
-
-/// Where the content is relative to a leading `<think>` block.
-#[derive(Debug)]
-enum Think {
-    /// Only whitespace, the start of `<think>` or the start of a heading
-    /// in [`ALOUD`] so far, held back.
-    Undecided(String),
-    Inside(String),
-    /// The answer opened with a heading in [`ALOUD`].
-    Aloud,
-    /// After the block, or there was none.
-    Outside {
-        reasoning: Option<String>,
-    },
 }
 
 #[derive(Debug, Default)]
@@ -529,7 +510,7 @@ impl Parser {
                 protocol: Protocol::Chat,
                 model: model.to_owned(),
             },
-            think: Think::Undecided(String::new()),
+            think: think::Think::new(),
             text: String::new(),
             fields: Map::new(),
             calls: BTreeMap::new(),
@@ -539,48 +520,27 @@ impl Parser {
         }
     }
 
-    /// Visible text from a content delta, with a leading `<think>` block
-    /// taken out; none once the answer opened with a heading of reasoning.
+    /// Visible text from a content delta: none in a leading `<think>`
+    /// block or once the answer opened with a heading of reasoning, and
+    /// none of the whitespace before it.
     fn content(&mut self, delta: &str) -> String {
-        match &mut self.think {
-            Think::Outside { .. } => delta.to_owned(),
-            Think::Aloud => String::new(),
-            Think::Undecided(held) => {
-                held.push_str(delta);
-                let start = held.trim_start();
-                if let Some(rest) = start.strip_prefix(THINK) {
-                    let rest = rest.to_owned();
-                    self.think = Think::Inside(String::new());
-                    self.content(&rest)
-                } else if THINK.starts_with(start) {
-                    String::new()
-                } else {
-                    match aloud(start) {
-                        None => String::new(),
-                        Some(true) => {
-                            self.think = Think::Aloud;
-                            String::new()
-                        }
-                        Some(false) => {
-                            let text = std::mem::take(held);
-                            self.think = Think::Outside { reasoning: None };
-                            text
-                        }
-                    }
-                }
-            }
-            Think::Inside(think) => {
-                think.push_str(delta);
-                let Some(end) = think.find(UNTHINK) else {
-                    return String::new();
-                };
-                let after = think[end + UNTHINK.len()..].trim_start().to_owned();
-                think.truncate(end);
-                self.think = Think::Outside {
-                    reasoning: Some(std::mem::take(think)),
-                };
-                after
-            }
+        let mut out = Vec::new();
+        self.think.push(delta.as_bytes(), &mut out);
+        utf8(out)
+    }
+
+    /// What of the content was held back, at its end.
+    fn end_content(&mut self) -> String {
+        let mut out = Vec::new();
+        self.think.finish(&mut out);
+        utf8(out)
+    }
+
+    /// Text given out, which is the answer as kept.
+    fn say(&mut self, text: String, deltas: &mut Vec<Delta>) {
+        if !text.is_empty() {
+            self.text.push_str(&text);
+            deltas.push(Delta::Text(text));
         }
     }
 
@@ -615,7 +575,10 @@ impl crate::Parser for Parser {
     fn event(&mut self, data: &str) -> Result<Vec<Delta>, Error> {
         if data.trim() == "[DONE]" {
             self.done = true;
-            return Ok(Vec::new());
+            let mut deltas = Vec::new();
+            let rest = self.end_content();
+            self.say(rest, &mut deltas);
+            return Ok(deltas);
         }
         let chunk: Value = serde_json::from_str(data).map_err(Error::malformed)?;
         if chunk.get("error").is_some_and(|error| !error.is_null()) {
@@ -633,16 +596,8 @@ impl crate::Parser for Parser {
                 match field.as_str() {
                     "role" => {}
                     "content" => {
-                        let mut text = self.content(value.as_str().unwrap_or_default());
-                        // The answer as given out is the answer as kept,
-                        // which starts at its first visible character.
-                        if self.text.is_empty() {
-                            text = trim_start(text);
-                        }
-                        if !text.is_empty() {
-                            self.text.push_str(&text);
-                            deltas.push(Delta::Text(text));
-                        }
+                        let text = self.content(value.as_str().unwrap_or_default());
+                        self.say(text, &mut deltas);
                     }
                     "tool_calls" => {
                         let calls = value.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -663,6 +618,8 @@ impl crate::Parser for Parser {
         }
         if let Some(reason) = choice["finish_reason"].as_str() {
             self.finish_reason = Some(reason.to_owned());
+            let rest = self.end_content();
+            self.say(rest, &mut deltas);
         }
         Ok(deltas)
     }
@@ -674,9 +631,9 @@ impl crate::Parser for Parser {
                 .and_then(Value::as_str)
                 .is_some_and(|text| !text.is_empty())
         });
-        let text = match &self.think {
-            Think::Undecided(held) => !held.trim().is_empty(),
-            Think::Inside(_) | Think::Aloud | Think::Outside { .. } => true,
+        let text = match self.think.state {
+            think::State::Undecided => self.think.buf.iter().any(|b| !b.is_ascii_whitespace()),
+            think::State::Inside | think::State::Aloud | think::State::Outside => true,
         };
         reasoning || text || !self.calls.is_empty()
     }
@@ -694,7 +651,7 @@ impl crate::Parser for Parser {
             }
             _ => {}
         }
-        if matches!(this.think, Think::Aloud) {
+        if matches!(this.think.state, think::State::Aloud) {
             return Err(Error::Aloud);
         }
         let source = this.source;
@@ -703,11 +660,7 @@ impl crate::Parser for Parser {
             source: Some(source.clone()),
             opaque,
         };
-        let inline = match this.think {
-            Think::Inside(think) => Some(think),
-            Think::Outside { reasoning } => reasoning,
-            Think::Undecided(_) | Think::Aloud => None,
-        };
+        let inline = this.think.inline.then(|| utf8(this.think.buf));
         let mut items = Vec::new();
         let inlined = inline.is_some();
         let text = REASONING
@@ -753,23 +706,19 @@ impl crate::Parser for Parser {
     }
 }
 
-/// Whether the content opens with a heading in [`ALOUD`] on a line of its
-/// own, such as `Thinking Process:` or `**Thought Process**`; None while
-/// that can't be told yet.
-fn aloud(start: &str) -> Option<bool> {
-    let start = start.trim_start_matches(['*', '#', ' ']);
-    let (line, ended) = match start.split_once('\n') {
-        Some((line, _)) => (line, true),
-        None => (start, false),
-    };
-    let heading = line
-        .trim_end_matches(['*', ':', '：', ' ', '\r'])
-        .to_ascii_lowercase();
-    if ALOUD.contains(&heading.as_str()) {
-        return ended.then_some(true);
+/// Here rather than derived in `think`, which Aeneas translates.
+impl fmt::Debug for think::Think {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Think")
+            .field("inline", &self.inline)
+            .finish_non_exhaustive()
     }
-    let started = ALOUD.iter().any(|aloud| aloud.starts_with(&heading));
-    (ended || !started).then_some(false)
+}
+
+/// Text from bytes that are UTF-8, as the content's are, cut only next to
+/// ASCII.
+fn utf8(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
 /// `text` without its leading whitespace, in place.
@@ -809,3 +758,4 @@ fn usage(usage: &Value) -> Usage {
 
 #[cfg(test)]
 mod tests;
+mod think;

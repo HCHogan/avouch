@@ -127,8 +127,8 @@ fn read(pieces: &[&str]) -> (Vec<Delta>, Result<Output, Error>) {
         deltas.extend(parser.event(&chunk(&json!({ "content": piece }))).unwrap());
     }
     let finish = json!({ "choices": [{ "index": 0, "delta": {}, "finish_reason": "stop" }] });
-    parser.event(&finish.to_string()).unwrap();
-    parser.event("[DONE]").unwrap();
+    deltas.extend(parser.event(&finish.to_string()).unwrap());
+    deltas.extend(parser.event("[DONE]").unwrap());
     (deltas, parser.finish())
 }
 
@@ -165,6 +165,12 @@ fn reasoning_aloud_and_cut_offs() {
     let (deltas, output) = read(&["**Thinking Process", ":**\n1. read"]);
     assert!(deltas.is_empty());
     assert!(matches!(output, Err(Error::Aloud)));
+    // A heading with nothing after it, and an answer that only starts
+    // like one, are told apart at the end.
+    let (_, output) = read(&["Thinking Process:"]);
+    assert!(matches!(output, Err(Error::Aloud)));
+    let (deltas, _) = read(&["  Thought"]);
+    assert_eq!(deltas, [Delta::Text("Thought".into())]);
 
     let mut parser = Chat.parser("qwen");
     parser
