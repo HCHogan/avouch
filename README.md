@@ -48,6 +48,9 @@ let output = call.finish()?; // the items to append to the conversation, and the
   its placeholder, a cut-off tool call's arguments, a breakpoint that marks
   nothing. Each is typed, so a caller that expects one, such as reasoning
   dropped on a change of model, can pass over it.
+- **The protocols need no runtime.** Without the default `http` feature,
+  avouch is the codecs alone, with no I/O, async or runtime, and builds
+  for `wasm32-unknown-unknown`: bring a transport, such as `fetch`.
 - **One call is one attempt.** There are no retries and no background
   tasks. Dropping a call cancels it. The timeout is on silence, not on the
   whole call: a model may think for minutes, but a stalled connection

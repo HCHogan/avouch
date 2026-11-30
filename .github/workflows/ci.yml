@@ -14,11 +14,14 @@ jobs:
         with:
           toolchain: "1.99.1"
           components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo clippy --no-default-features --all-targets -- -D warnings
       - run: cargo test
+      # The protocols alone need no runtime, so they build for the web.
+      - run: cargo check --target wasm32-unknown-unknown --no-default-features
       - run: cargo doc --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
