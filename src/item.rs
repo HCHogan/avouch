@@ -20,8 +20,19 @@ pub struct Item {
     /// `opaque` back only to the same source, and drops it for any other.
     pub source: Option<Source>,
     /// What the provider sent that the item doesn't model, such as signed
-    /// or encrypted reasoning, kept as it came.
+    /// or encrypted reasoning, kept as it came. Written only when there is
+    /// some, so that a `null` there reads back as itself.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
     pub opaque: Option<Value>,
+}
+
+/// A field that is there, whatever its value, `null` included.
+fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
 }
 
 impl Item {
@@ -194,3 +205,6 @@ pub enum Protocol {
     /// Anthropic's Messages.
     Messages,
 }
+
+#[cfg(test)]
+mod tests;
