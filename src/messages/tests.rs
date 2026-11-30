@@ -9,7 +9,7 @@ const MODEL: &str = "claude-opus-5-5";
 
 /// The body as the provider reads it.
 fn sent(request: &Request<'_>) -> Value {
-    serde_json::from_slice(&Messages.body(request).unwrap()).unwrap()
+    serde_json::from_slice(&Messages.body(request).unwrap().body).unwrap()
 }
 
 fn claude() -> Source {

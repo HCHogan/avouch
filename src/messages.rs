@@ -15,6 +15,10 @@
 //!
 //! [`Breakpoint`]: crate::Breakpoint
 
+mod marks;
+
+pub use marks::MAX_MARKS;
+
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -23,9 +27,11 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use tracing::warn;
 
+use marks::{End, Mark, Refused};
+
 use crate::{
-    Base64, Codec, Delta, Error, Item, ItemKind, Joined, Media, Output, Part, Protocol, Request,
-    Source, ToolCall, Ttl, Usage, count, json, texts,
+    Base64, Codec, Delta, Error, Item, ItemKind, Joined, Loss, Lowered, Media, Output, Part,
+    Protocol, Request, Source, ToolCall, Ttl, Usage, count, json, loss, texts,
 };
 
 /// The version of Anthropic's API that this is written to; what is newer
@@ -34,8 +40,6 @@ pub const ANTHROPIC_VERSION: &str = "2023-06-01";
 /// The output limit when the request sets none, since the API requires
 /// one: every current Claude model writes at least this much.
 pub const MAX_TOKENS: u32 = 32_000;
-/// The most cache marks a request may carry.
-pub const MAX_MARKS: usize = 4;
 
 /// The Messages protocol.
 #[derive(Clone, Copy, Debug, Default)]
@@ -71,8 +75,12 @@ impl Codec for Messages {
         headers
     }
 
-    fn body(&self, request: &Request<'_>) -> Result<Vec<u8>, Error> {
-        json(&body(request)?)
+    fn body(&self, request: &Request<'_>) -> Result<Lowered, Error> {
+        let mut losses = loss::foreign(request, Protocol::Messages);
+        loss::videos(request.items, &mut losses);
+        let body = json(&body(request, &mut losses)?)?;
+        loss::sort(&mut losses);
+        Ok(Lowered { body, losses })
     }
 
     fn parser(&self, model: &str) -> Box<dyn crate::Parser> {
@@ -201,14 +209,7 @@ struct Tool<'a> {
     input_schema: &'a RawValue,
 }
 
-/// Where an item's last block went.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum End {
-    System(usize),
-    Message(usize, usize),
-}
-
-fn body<'a>(request: &'a Request<'a>) -> Result<Body<'a>, Error> {
+fn body<'a>(request: &'a Request<'a>, losses: &mut Vec<Loss>) -> Result<Body<'a>, Error> {
     let source = Source {
         protocol: Protocol::Messages,
         model: request.model.to_owned(),
@@ -217,7 +218,7 @@ fn body<'a>(request: &'a Request<'a>) -> Result<Body<'a>, Error> {
     let mut system = Vec::new();
     let mut messages: Vec<Message<'a>> = Vec::new();
     let mut ends: Vec<Option<End>> = Vec::new();
-    for item in request.items {
+    for (index, item) in request.items.iter().enumerate() {
         // Thinking from another model means nothing to this one.
         let raw = item.opaque_from(&source);
         let (role, blocks) = match &item.kind {
@@ -236,7 +237,12 @@ fn body<'a>(request: &'a Request<'a>) -> Result<Body<'a>, Error> {
                     .collect(),
             ),
             ItemKind::Reasoning { .. } => ("assistant", raw.map(Block::Raw).into_iter().collect()),
-            ItemKind::ToolCall(call) => ("assistant", vec![tool_use(call)]),
+            ItemKind::ToolCall(call) => {
+                if is_object(&call.arguments).is_none() {
+                    losses.push(Loss::Arguments { item: index });
+                }
+                ("assistant", vec![tool_use(call)])
+            }
             ItemKind::ToolResult { call, parts, error } => {
                 ("user", vec![tool_result(call, parts, *error, no_video)])
             }
@@ -244,7 +250,7 @@ fn body<'a>(request: &'a Request<'a>) -> Result<Body<'a>, Error> {
         let end = push(&mut messages, role, blocks).or_else(|| ends.last().copied().flatten());
         ends.push(end);
     }
-    mark(request, &ends, &mut system, &mut messages)?;
+    mark(request, &ends, &mut system, &mut messages, losses)?;
 
     let tools: Vec<Tool<'_>> = request
         .tools
@@ -280,48 +286,44 @@ fn body<'a>(request: &'a Request<'a>) -> Result<Body<'a>, Error> {
 }
 
 /// Puts the request's breakpoints on the blocks they end at, one mark a
-/// block, the longer-lived where two meet.
+/// block, the longer-lived where two meet; see [`marks::marks`].
 fn mark<'a>(
     request: &Request<'_>,
     ends: &[Option<End>],
     system: &mut [Typed<'a>],
     messages: &mut [Message<'a>],
+    losses: &mut Vec<Loss>,
 ) -> Result<(), Error> {
-    let mut marks: Vec<(End, Ttl)> = Vec::new();
+    let marks = marks::marks(request.breakpoints, ends).map_err(|refused| {
+        Error::Unsupported(match refused {
+            Refused::Beyond(after) => {
+                format!("a breakpoint after item {after}, of {}", ends.len())
+            }
+            Refused::TooMany(count) => {
+                format!("{count} cache marks, and Messages takes at most {MAX_MARKS}")
+            }
+            Refused::HourAfterShort => {
+                "a mark kept for an hour after one kept for five minutes".into()
+            }
+        })
+    })?;
+    // What a breakpoint ends that can't carry a mark: nothing, at the
+    // request's start, or a thinking block.
     for breakpoint in request.breakpoints {
-        let Some(&end) = ends.get(breakpoint.after) else {
-            return Err(Error::Unsupported(format!(
-                "a breakpoint after item {}, of {}",
-                breakpoint.after,
-                ends.len()
-            )));
+        let unmarked = match ends[breakpoint.after] {
+            None => true,
+            Some(End::System(_)) => false,
+            Some(End::Message(message, block)) => {
+                matches!(messages[message].content[block], Block::Raw(_))
+            }
         };
-        // A prefix with no blocks is nothing to cache.
-        let Some(end) = end else { continue };
-        match marks.iter_mut().find(|(at, _)| *at == end) {
-            Some((_, ttl)) => *ttl = (*ttl).max(breakpoint.ttl),
-            None => marks.push((end, breakpoint.ttl)),
+        if unmarked {
+            losses.push(Loss::Breakpoint {
+                after: breakpoint.after,
+            });
         }
     }
-    if marks.len() > MAX_MARKS {
-        return Err(Error::Unsupported(format!(
-            "{} cache marks, and Messages takes at most {MAX_MARKS}",
-            marks.len()
-        )));
-    }
-    marks.sort_by_key(|(end, _)| match *end {
-        End::System(block) => (0, 0, block),
-        End::Message(message, block) => (1, message, block),
-    });
-    if marks
-        .windows(2)
-        .any(|pair| pair[0].1 == Ttl::Short && pair[1].1 == Ttl::Hour)
-    {
-        return Err(Error::Unsupported(
-            "a mark kept for an hour after one kept for five minutes".into(),
-        ));
-    }
-    for (end, ttl) in marks {
+    for Mark { end, hour } in marks {
         let block = match end {
             End::System(block) => &mut system[block],
             End::Message(message, block) => match &mut messages[message].content[block] {
@@ -331,7 +333,7 @@ fn mark<'a>(
                 Block::Raw(_) => continue,
             },
         };
-        block.mark(Cache::new(ttl));
+        block.mark(Cache::new(if hour { Ttl::Hour } else { Ttl::Short }));
     }
     Ok(())
 }
@@ -417,11 +419,14 @@ fn tool_use(call: &ToolCall) -> Block<'_> {
 /// them; an empty object if they aren't one, as when the call was cut off.
 fn input(arguments: &str) -> &RawValue {
     #[expect(clippy::unwrap_used, reason = "{} is JSON")]
-    let empty = || serde_json::from_str("{}").unwrap();
-    match serde_json::from_str::<&RawValue>(arguments) {
-        Ok(raw) if raw.get().starts_with('{') => raw,
-        _ => empty(),
-    }
+    is_object(arguments).unwrap_or_else(|| serde_json::from_str("{}").unwrap())
+}
+
+/// The arguments as they were written, if they are a JSON object.
+fn is_object(arguments: &str) -> Option<&RawValue> {
+    serde_json::from_str::<&RawValue>(arguments)
+        .ok()
+        .filter(|raw| raw.get().starts_with('{'))
 }
 
 fn tool_result<'a>(call: &'a str, parts: &'a [Part], error: bool, no_video: &'a str) -> Block<'a> {

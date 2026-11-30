@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::{Error, Output, Protocol, Request};
+use crate::{Error, Lowered, Output, Protocol, Request};
 
 /// A wire protocol: the one thing that differs from provider to provider
 /// in what is sent and read. A client takes it as `dyn Codec`, so that the
@@ -20,12 +20,13 @@ pub trait Codec: fmt::Debug + Send + Sync {
     /// and any the request's settings call for.
     fn headers(&self, key: Option<&str>, request: &Request<'_>) -> Vec<(&'static str, String)>;
 
-    /// The request's body, as JSON.
+    /// The request's body, as JSON, and what of the request it doesn't
+    /// carry as it was.
     ///
     /// # Errors
     ///
-    /// [`Error::Unsupported`] for a request the protocol can't carry.
-    fn body(&self, request: &Request<'_>) -> Result<Vec<u8>, Error>;
+    /// [`Error::Unsupported`] for a request the protocol's API would refuse.
+    fn body(&self, request: &Request<'_>) -> Result<Lowered, Error>;
 
     /// A parser for a response from `model`.
     fn parser(&self, model: &str) -> Box<dyn Parser>;

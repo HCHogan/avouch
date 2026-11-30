@@ -25,8 +25,9 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Codec, DataUrl, Delta, Error, Item, ItemKind, Joined, Media, Output, Part, Placeholders,
-    Protocol, Request, Source, ToolCall, Usage, count, json as to_json, maybe_count, plain_user,
+    Codec, DataUrl, Delta, Error, Item, ItemKind, Joined, Loss, Lowered, Media, Output, Part,
+    Placeholders, Protocol, Request, Source, ToolCall, Usage, count, json as to_json, loss,
+    maybe_count, plain_user,
 };
 
 const THINK: &str = "<think>";
@@ -66,8 +67,25 @@ impl Codec for Chat {
             .collect()
     }
 
-    fn body(&self, request: &Request<'_>) -> Result<Vec<u8>, Error> {
-        to_json(&body(request))
+    fn body(&self, request: &Request<'_>) -> Result<Lowered, Error> {
+        let mut losses = loss::foreign(request, Protocol::Chat);
+        let settings = request.ext.get::<Settings>().copied().unwrap_or_default();
+        if settings.explicit_breakpoints {
+            // Only a user item's last part takes a mark.
+            for breakpoint in request.breakpoints {
+                let item = request.items.get(breakpoint.after);
+                if !item.is_some_and(|item| matches!(item.kind, ItemKind::User { .. })) {
+                    losses.push(Loss::Breakpoint {
+                        after: breakpoint.after,
+                    });
+                }
+            }
+        }
+        loss::sort(&mut losses);
+        Ok(Lowered {
+            body: to_json(&body(request))?,
+            losses,
+        })
     }
 
     fn parser(&self, model: &str) -> Box<dyn crate::Parser> {

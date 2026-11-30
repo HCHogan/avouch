@@ -42,6 +42,12 @@ let output = call.finish()?; // the items to append to the conversation, and the
   final item's text.
 - **A request the provider would refuse isn't sent.** For example, five
   cache marks to Messages, or a one-hour mark after a five-minute one.
+- **What a request loses, it says.** Whatever else a protocol can't
+  carry, it lowers as best it can and reports in `Lowered::losses` (and
+  `Call::losses`): another model's reasoning left out, a video replaced by
+  its placeholder, a cut-off tool call's arguments, a breakpoint that marks
+  nothing. Each is typed, so a caller that expects one, such as reasoning
+  dropped on a change of model, can pass over it.
 - **One call is one attempt.** There are no retries and no background
   tasks. Dropping a call cancels it. The timeout is on silence, not on the
   whole call: a model may think for minutes, but a stalled connection
@@ -70,8 +76,7 @@ a `&dyn Codec` chosen at run time still sees them.
 
 `tests/recorded/` holds real streams from Claude, GPT, DeepSeek, Gemini
 and Qwen. Each is a two-step tool-calling exchange, recorded with
-`examples/record.rs` and replayed by `tests/replay.rs`. Lean proofs of the
-promises above are planned, starting with the parsers' completion rule.
+`examples/record.rs` and replayed by `tests/replay.rs`.
 
 ## License
 

@@ -3,6 +3,7 @@
 mod codec;
 mod error;
 mod item;
+mod loss;
 mod output;
 mod request;
 
@@ -16,6 +17,7 @@ pub mod http;
 pub use codec::{Codec, Parser};
 pub use error::{Cause, Error};
 pub use item::{Item, ItemKind, Media, Part, Protocol, Source, ToolCall};
+pub use loss::{Loss, Lowered};
 pub use output::{Delta, Output, Usage};
 pub use request::{Breakpoint, Extensions, Options, Placeholders, Request, Tool, Ttl};
 

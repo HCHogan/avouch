@@ -5,7 +5,7 @@ use crate::{Breakpoint, Codec, Extensions, Options, Ttl};
 use super::*;
 
 fn sent(request: &Request<'_>) -> Value {
-    serde_json::from_slice(&Chat.body(request).unwrap()).unwrap()
+    serde_json::from_slice(&Chat.body(request).unwrap().body).unwrap()
 }
 
 fn model(name: &str) -> Source {

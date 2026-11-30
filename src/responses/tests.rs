@@ -79,7 +79,7 @@ fn a_request() {
         },
         ..Request::new(MODEL, &items)
     };
-    let body: Value = serde_json::from_slice(&Responses.body(&request).unwrap()).unwrap();
+    let body: Value = serde_json::from_slice(&Responses.body(&request).unwrap().body).unwrap();
     assert_eq!(body["instructions"], "You are Max.\n\nThe rules.");
     assert_eq!(
         body["input"],

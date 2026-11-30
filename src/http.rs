@@ -16,7 +16,7 @@ use futures_util::{Stream, StreamExt, stream};
 use sse_stream::{Sse, SseStream};
 use tokio::time::{Instant, Sleep, sleep, timeout};
 
-use crate::{Codec, Delta, Error, Output, Parser, Request};
+use crate::{Codec, Delta, Error, Loss, Lowered, Output, Parser, Request};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How much of an error body to keep.
@@ -98,8 +98,9 @@ impl Client {
     /// of JSON where a stream was due, [`Error::Provider`],
     /// [`Error::Malformed`], or [`Error::Body`] if it breaks off.
     pub async fn call(&self, codec: &dyn Codec, request: &Request<'_>) -> Result<Call, Error> {
+        let Lowered { body, losses } = codec.body(request)?;
         let sent = Instant::now();
-        let response = self.send(codec, request).await?;
+        let response = self.send(codec, request, body).await?;
         let headed = Instant::now();
         let idle = self.endpoint.idle_timeout;
         let status = response.status();
@@ -134,7 +135,9 @@ impl Client {
         };
         let events = SseStream::from_bytes_stream(body);
         let parser = codec.parser(request.model);
-        Ok(Call::new(parser, Box::pin(events), idle, sent, headed))
+        let mut call = Call::new(parser, Box::pin(events), idle, sent, headed);
+        call.losses = losses;
+        Ok(call)
     }
     /// Sends the request and reads the whole response as it came, for
     /// recording it: see `examples/record.rs`.
@@ -144,7 +147,8 @@ impl Client {
     /// As [`Client::call`], and [`Error::Status`] for a status that isn't a
     /// success.
     pub async fn record(&self, codec: &dyn Codec, request: &Request<'_>) -> Result<Vec<u8>, Error> {
-        let response = self.send(codec, request).await?;
+        let body = codec.body(request)?.body;
+        let response = self.send(codec, request, body).await?;
         let status = response.status();
         let body = response
             .bytes()
@@ -167,8 +171,8 @@ impl Client {
         &self,
         codec: &dyn Codec,
         request: &Request<'_>,
+        body: Vec<u8>,
     ) -> Result<reqwest::Response, Error> {
-        let body = codec.body(request)?;
         let base = self.endpoint.base_url.trim_end_matches('/');
         let mut http = self
             .http
@@ -218,6 +222,7 @@ pub struct Call {
     arrived: Instant,
     first: Option<Duration>,
     quiet: Duration,
+    losses: Vec<Loss>,
 }
 
 /// As far as it has come; not the stream it reads.
@@ -249,6 +254,7 @@ impl Call {
             arrived: headed,
             first: None,
             quiet: headed - sent,
+            losses: Vec::new(),
         }
     }
 
@@ -301,6 +307,12 @@ impl Call {
                 }
             }
         }
+    }
+
+    /// What of the request its body didn't carry as it was.
+    #[must_use]
+    pub fn losses(&self) -> &[Loss] {
+        &self.losses
     }
 
     /// How the call has gone in time; once [`Call::next`] has returned

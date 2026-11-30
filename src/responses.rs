@@ -15,8 +15,8 @@ use serde_json::value::RawValue;
 use tracing::warn;
 
 use crate::{
-    Codec, DataUrl, Delta, Error, Item, ItemKind, Joined, Output, Parser, Part, Protocol, Request,
-    Source, ToolCall, Usage, count, json, maybe_count, plain_user, texts,
+    Codec, DataUrl, Delta, Error, Item, ItemKind, Joined, Lowered, Output, Parser, Part, Protocol,
+    Request, Source, ToolCall, Usage, count, json, loss, maybe_count, plain_user, texts,
 };
 
 /// The Responses protocol.
@@ -38,8 +38,14 @@ impl Codec for Responses {
             .collect()
     }
 
-    fn body(&self, request: &Request<'_>) -> Result<Vec<u8>, Error> {
-        json(&body(request))
+    fn body(&self, request: &Request<'_>) -> Result<Lowered, Error> {
+        let mut losses = loss::foreign(request, Protocol::Responses);
+        loss::videos(request.items, &mut losses);
+        loss::sort(&mut losses);
+        Ok(Lowered {
+            body: json(&body(request))?,
+            losses,
+        })
     }
 
     fn parser(&self, model: &str) -> Box<dyn crate::Parser> {

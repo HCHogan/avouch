@@ -97,7 +97,7 @@ async fn exchange(codec: &dyn Codec, model: &str, name: &str) -> (Output, Value)
         tools: &tools,
         ..Request::new(model, &items)
     };
-    let body = serde_json::from_slice(&codec.body(&request).unwrap()).unwrap();
+    let body = serde_json::from_slice(&codec.body(&request).unwrap().body).unwrap();
     (first.output, body)
 }
 
