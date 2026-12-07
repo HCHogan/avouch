@@ -37,7 +37,8 @@ let output = call.finish()?; // the items to append to the conversation, and the
 - **A truncated response is never a complete one.** `finish` succeeds only
   after the protocol's final event. A stream that stops early is
   `Error::Truncated`, whatever came before it. So is one cut off at the
-  output limit, which is `Error::Incomplete`.
+  output limit, which is `Error::Incomplete`; it still says what the call
+  cost, since the provider bills it.
 - **What streams is what is kept.** The text deltas put together are the
   final item's text.
 - **A request the provider would refuse isn't sent.** For example, five

@@ -618,28 +618,6 @@ impl crate::Parser for Parser {
         if !this.done {
             return Err(Error::Truncated);
         }
-        if let Some(reason) = this.stop_reason.as_deref().filter(|reason| {
-            [
-                "max_tokens",
-                "refusal",
-                "pause_turn",
-                "model_context_window_exceeded",
-            ]
-            .contains(reason)
-        }) {
-            return Err(Error::Incomplete(reason.to_owned()));
-        }
-        let source = this.source;
-        let items = this
-            .blocks
-            .into_values()
-            .filter_map(Building::kind)
-            .map(|(kind, opaque)| Item {
-                kind,
-                source: Some(source.clone()),
-                opaque,
-            })
-            .collect();
         let Counts {
             input,
             read,
@@ -654,6 +632,28 @@ impl crate::Parser for Parser {
             output,
             reasoning: thinking,
         };
+        if let Some(reason) = this.stop_reason.filter(|reason| {
+            [
+                "max_tokens",
+                "refusal",
+                "pause_turn",
+                "model_context_window_exceeded",
+            ]
+            .contains(&reason.as_str())
+        }) {
+            return Err(Error::Incomplete { reason, usage });
+        }
+        let source = this.source;
+        let items = this
+            .blocks
+            .into_values()
+            .filter_map(Building::kind)
+            .map(|(kind, opaque)| Item {
+                kind,
+                source: Some(source.clone()),
+                opaque,
+            })
+            .collect();
         Ok(Output { items, usage })
     }
 }

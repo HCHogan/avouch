@@ -385,13 +385,28 @@ fn ends_that_are_not_complete() {
     feed(
         &mut *parser,
         &[
+            json!({ "type": "message_start", "message": { "usage": {
+                "input_tokens": 5, "cache_read_input_tokens": 80, "output_tokens": 1,
+            } } }),
             start,
-            json!({ "type": "message_delta", "delta": { "stop_reason": "max_tokens" } }),
+            json!({ "type": "message_delta", "delta": { "stop_reason": "max_tokens" },
+                    "usage": { "output_tokens": 32000 } }),
             json!({ "type": "message_stop" }),
         ],
     );
     let error = parser.finish().unwrap_err();
     assert_eq!(error.to_string(), "the response stopped early: max_tokens");
+    // A call cut off at the limit is billed in full, so its usage comes with it.
+    assert_eq!(
+        error.usage(),
+        Some(Usage {
+            input: 85,
+            cache_read: 80,
+            cache_write: Some(0),
+            output: 32000,
+            reasoning: None,
+        })
+    );
 
     let mut parser = Messages.parser(MODEL);
     let overloaded = json!({ "type": "error",

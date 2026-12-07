@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::Usage;
+
 /// What a failure came of: an error's source.
 pub type Cause = Box<dyn std::error::Error + Send + Sync>;
 
@@ -42,9 +44,15 @@ pub enum Error {
         message: String,
     },
     /// The model stopped before finishing: at the output limit, refusing,
-    /// or filtered.
-    #[error("the response stopped early: {0}")]
-    Incomplete(String),
+    /// or filtered. The call was still made, and may still be billed.
+    #[error("the response stopped early: {reason}")]
+    Incomplete {
+        /// The provider's reason, as it names it (`max_tokens`, `refusal`,
+        /// `length`, `content_filter`, ...).
+        reason: String,
+        /// What the call cost, as far as the provider said before stopping.
+        usage: Usage,
+    },
     /// What came isn't what the protocol says comes.
     #[error("unexpected data from the provider")]
     Malformed(#[source] Cause),
@@ -75,7 +83,17 @@ impl Error {
             ]
             .iter()
             .any(|transient| code.contains(transient)),
-            Self::Unsupported(_) | Self::Incomplete(_) | Self::Malformed(_) => false,
+            Self::Unsupported(_) | Self::Incomplete { .. } | Self::Malformed(_) => false,
+        }
+    }
+
+    /// What the failed call cost, where the provider said: only a response
+    /// that came to its end, [`Error::Incomplete`], has a full count.
+    #[must_use]
+    pub fn usage(&self) -> Option<Usage> {
+        match self {
+            Self::Incomplete { usage, .. } => Some(*usage),
+            _ => None,
         }
     }
 

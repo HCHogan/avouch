@@ -293,10 +293,12 @@ impl Parser for ResponsesParser {
                 Ok(Vec::new())
             }
             "response.incomplete" => {
-                let reason = &event["response"]["incomplete_details"]["reason"];
-                Err(Error::Incomplete(
-                    reason.as_str().unwrap_or("unknown").to_owned(),
-                ))
+                let response = &event["response"];
+                let reason = &response["incomplete_details"]["reason"];
+                Err(Error::Incomplete {
+                    reason: reason.as_str().unwrap_or("unknown").to_owned(),
+                    usage: usage(&response["usage"]),
+                })
             }
             "response.failed" => Err(Error::provider(&event["response"]["error"])),
             "error" => Err(Error::provider(&event)),

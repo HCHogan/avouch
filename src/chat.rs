@@ -647,7 +647,10 @@ impl crate::Parser for Parser {
         match this.finish_reason.as_deref() {
             None if !this.done => return Err(Error::Truncated),
             Some(reason @ ("length" | "content_filter")) => {
-                return Err(Error::Incomplete(reason.to_owned()));
+                return Err(Error::Incomplete {
+                    reason: reason.to_owned(),
+                    usage: this.usage,
+                });
             }
             _ => {}
         }
