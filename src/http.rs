@@ -16,6 +16,7 @@ use futures_util::{Stream, StreamExt, stream};
 use sse_stream::{Sse, SseStream};
 use tokio::time::{Instant, Sleep, sleep, timeout};
 
+pub use crate::Timing;
 use crate::{Codec, Delta, Error, Loss, Lowered, Output, Parser, Request};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -197,18 +198,6 @@ impl Client {
 }
 
 type Events = Pin<Box<dyn Stream<Item = Result<Sse, sse_stream::Error>> + Send>>;
-
-/// How a call went in time.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Timing {
-    /// From sending the request to the model's first output, thinking
-    /// included.
-    pub first: Option<Duration>,
-    /// From sending the request to the last thing that arrived.
-    pub took: Duration,
-    /// The longest wait for anything, the response's headers included.
-    pub quiet: Duration,
-}
 
 /// A response on its way in. Dropping it cancels the call.
 pub struct Call {

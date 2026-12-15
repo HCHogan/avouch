@@ -1,9 +1,23 @@
 //! What comes back: deltas while the response streams, then the items it
 //! came to and what it cost.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 use crate::Item;
+
+/// How a call went in time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Timing {
+    /// From sending the request to the model's first output, thinking
+    /// included.
+    pub first: Option<Duration>,
+    /// From sending the request to the last thing that arrived.
+    pub took: Duration,
+    /// The longest wait for anything, the response's headers included.
+    pub quiet: Duration,
+}
 
 /// A piece of the response as it streams.
 #[derive(Clone, Debug, PartialEq, Eq)]

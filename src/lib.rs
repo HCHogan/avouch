@@ -2,6 +2,7 @@
 
 mod codec;
 mod error;
+mod feed;
 mod item;
 mod loss;
 mod output;
@@ -16,9 +17,10 @@ pub mod http;
 
 pub use codec::{Codec, Parser};
 pub use error::{Cause, Error};
+pub use feed::Feed;
 pub use item::{Item, ItemKind, Media, Part, Protocol, Source, ToolCall};
 pub use loss::{Loss, Lowered};
-pub use output::{Delta, Output, Usage};
+pub use output::{Delta, Output, Timing, Usage};
 pub use request::{Breakpoint, Extensions, Options, Placeholders, Request, Tool, Ttl};
 
 use std::borrow::Cow;
